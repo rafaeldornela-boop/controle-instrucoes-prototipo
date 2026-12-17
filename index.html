@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo — Controle de Instruções (Pai → Filho)</title>
+  <style>
+    :root {
+      --bg: #111113;
+      --surface: #18181b;
+      --surface-2: #222227;
+      --border: #2c2c34;
+      --text: #f4f4f6;
+      --muted: #a1a1aa;
+      --accent: #eab308;
+
+      /* Status colors */
+      --pendente: #ef4444;
+      --producao: #ea580c;
+      --revisao: #8b5cf6;
+      --aguardando: #2563eb;
+      --finalizado: #16a34a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.4;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-bar h1 { font-size: 1.25rem; font-weight: 700; }
+    .header-bar p { color: var(--muted); font-size: 0.88rem; }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: #52525b; background: #2a2a31; }
+    .btn-primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: #facc15; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    /* Formulário / Cadastro */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .form-card.open { display: block; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+    }
+
+    .deliverables-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .deliverables-box-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .deliv-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .deliv-config-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 1fr 1.5fr;
+      gap: 8px;
+      align-items: center;
+      padding: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .deliv-config-row.disabled { opacity: 0.4; pointer-events: none; }
+    .deliv-type-label { font-weight: 700; font-size: 0.88rem; }
+
+    /* Busca e Filtros */
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .chip.active { border-color: var(--accent); background: #262316; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* Tabela Pai */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
+    th {
+      text-align: left;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #151518;
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 0.88rem;
+    }
+
+    tr.parent-row { cursor: pointer; transition: background 0.12s; }
+    tr.parent-row:hover { background: #1f1f24; }
+
+    .badge-plat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    /* Matriz de Entregáveis na linha pai */
+    .matrix-cell { min-width: 135px; }
+    .status-pill {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #fff;
+      min-width: 118px;
+    }
+    .status-pill span.resp {
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0.92;
+    }
+    .na-dash { color: #52525b; font-weight: 700; font-size: 0.9rem; }
+
+    .bg-Pendente { background: color-mix(in srgb, var(--pendente) 82%, #000); }
+    .bg-Em\ produção { background: color-mix(in srgb, var(--producao) 82%, #000); }
+    .bg-Em\ revisão { background: color-mix(in srgb, var(--revisao) 82%, #000); }
+    .bg-Aguardando\ publicação { background: color-mix(in srgb, var(--aguardando) 82%, #000); }
+    .bg-Finalizado { background: color-mix(in srgb, var(--finalizado) 82%, #000); }
+
+    /* Barra de Progresso */
+    .prog-wrap { width: 110px; }
+    .prog-text { font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .prog-bar {
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      background: var(--finalizado);
+      transition: width 0.25s ease;
+    }
+
+    /* Linha Filha Expansível */
+    tr.child-row { display: none; background: #141417; }
+    tr.child-row.open { display: table-row; }
+
+    .child-box {
+      padding: 14px 18px;
+      border-left: 3px solid var(--accent);
+      margin: 6px 0;
+    }
+    .child-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .sub-table { width: 100%; min-width: 760px; border-collapse: collapse; }
+    .sub-table th { background: #1b1b20; padding: 8px 10px; font-size: 0.74rem; }
+    .sub-table td { padding: 8px 10px; background: var(--surface); }
+
+    .inline-select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.82rem;
+    }
+    .inline-input {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 768px) {
+      .deliv-config-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-bar">
+      <div>
+        <h1>Controle de Instruções &amp; Entregáveis (Modelo Pai → Filho)</h1>
+        <p>1 instrução por linha • Múltiplos entregáveis em paralelo • Clique na linha para editar status, responsável e observações</p>
+      </div>
+      <button class="btn btn-primary" onclick="toggleForm()">+ Nova Instrução</button>
+    </div>
+
+    <!-- FORMULÁRIO DE CADASTRO -->
+    <div class="form-card" id="formCard">
+      <div class="form-grid">
+        <div>
+          <label>Instrução *</label>
+          <input type="text" id="inpInstrucao" placeholder="Ex.: POP / TCAF / PRIMEIRO INTERVENTOR" />
+        </div>
+        <div>
+          <label>Assunto *</label>
+          <input type="text" id="inpAssunto" placeholder="Ex.: MORADOR EM SITUAÇÃO DE RUA" />
+        </div>
+        <div>
+          <label>Plataforma</label>
+          <select id="inpPlataforma">
+            <option value="CVT">CVT</option>
+            <option value="Instagram">Instagram</option>
+            <option value="P5">P5</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="deliverables-box">
+        <div class="deliverables-box-title">Selecione os entregáveis necessários (podem rodar em paralelo):</div>
+        <div class="deliv-checks" id="delivChecks"></div>
+        <div id="delivConfigs"></div>
+      </div>
+
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button class="btn" onclick="toggleForm()">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarInstrucao()">Cadastrar Instrução</button>
+      </div>
+    </div>
+
+    <!-- BUSCA E FILTROS -->
+    <input
+      type="text"
+      class="search-input"
+      id="searchInput"
+      placeholder="Pesquisar por instrução, assunto, plataforma, tipo ou responsável..."
+      oninput="render()"
+    />
+
+    <div class="filter-chips" id="filterChips"></div>
+
+    <!-- TABELA PRINCIPAL -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Instrução / Assunto</th>
+            <th>Plataforma</th>
+            <th>Vídeo</th>
+            <th>Imagem</th>
+            <th>Instrução</th>
+            <th>Outro</th>
+            <th>Progresso</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const TIPOS = ["Vídeo", "Imagem", "Instrução", "Outro"];
+    const STATUS_LIST = [
+      { label: "Pendente", color: "#ef4444" },
+      { label: "Em produção", color: "#ea580c" },
+      { label: "Em revisão", color: "#8b5cf6" },
+      { label: "Aguardando publicação", color: "#2563eb" },
+      { label: "Finalizado", color: "#16a34a" }
+    ];
+    const RESPONSAVEIS = [
+      "Ten Dornela",
+      "Sgt Danielle",
+      "Sgt Nascimento",
+      "Sgt Losqui",
+      "Sd Carolina Cruz"
+    ];
+
+    let filtroStatus = "Todos";
+    let expandedIds = new Set();
+
+    // Dados iniciais espelhando a estrutura do painel
+    let instrucoes = [
+      {
+        id: "INST-01",
+        instrucao: "POP",
+        assunto: "MORADOR EM SITUAÇÃO DE RUA",
+        plataforma: "CVT",
+        entregaveis: {
+          "Vídeo": { ativo: true, status: "Em produção", responsavel: "Sgt Nascimento", data: "17/12/2026", obs: "Roteiro validado; gravando cenas" },
+          "Imagem": { ativo: true, status: "Finalizado", responsavel: "Sd Carolina Cruz", data: "16/12/2026", obs: "Card e capa aprovados" },
+          "Instrução": { ativo: true, status: "Em revisão", responsavel: "Ten Dornela", data: "17/12/2026", obs: "Ajuste com Ten Everton GER" },
+          "Outro": { ativo: false, status: "Pendente", responsavel: "", data: "", obs: "" }
+        }
+      },
+      {
+        id: "INST-02",
+        instrucao: "PROCEDIMENTOS",
+        assunto: "TCO",
+        plataforma: "CVT",
+        entregaveis: {
+          "Vídeo": { ativo: true, status: "Pendente", responsavel: "Sd Carolina Cruz", data: "17/12/2026", obs: "Alinhar com Ten Natiele" },
+          "Imagem": { ativo: false, status: "Pendente", responsavel: "", data: "", obs: "" },
+          "Instrução": { ativo: true, status: "Em revisão", responsavel: "Sgt Losqui", data: "17/12/2026", obs: "Revisão de fluxo operacional" },
+          "Outro": { ativo: false, status: "Pendente", responsavel: "", data: "", obs: "" }
+        }
+      },
+      {
+        id: "INST-03",
+        instrucao: "TCAF",
+        assunto: "FUNDAMENTOS DE TIRO",
+        plataforma: "CVT",
+        entregaveis: {
+          "Vídeo": { ativo: true, status: "Finalizado", responsavel: "Sgt Nascimento", data: "15/12/2026", obs: "Renderizado em Full HD" },
+          "Imagem": { ativo: true, status: "Finalizado", responsavel: "Sd Carolina Cruz", data: "15/12/2026", obs: "Pronto" },
+          "Instrução": { ativo: true, status: "Finalizado", responsavel: "Ten Dornela", data: "15/12/2026", obs: "Validado com Sgt Bope" },
+          "Outro": { ativo: true, status: "Aguardando publicação", responsavel: "Sgt Danielle", data: "17/12/2026", obs: "Checklist de upload no CVT" }
+        }
+      }
+    ];
+
+    function hojeBR() {
+      const d = new Date();
+      return d.toLocaleDateString("pt-BR");
+    }
+
+    function toggleForm() {
+      const card = document.getElementById("formCard");
+      card.classList.toggle("open");
+      if (card.classList.contains("open")) {
+        buildFormDeliverables();
+      }
+    }
+
+    function buildFormDeliverables() {
+      const checksEl = document.getElementById("delivChecks");
+      const configsEl = document.getElementById("delivConfigs");
+
+      checksEl.innerHTML = TIPOS.map((tipo, idx) => `
+        <label class="check-item">
+          <input type="checkbox" id="chk_${tipo}" ${idx === 0 ? "checked" : ""} onchange="toggleDelivConfig('${tipo}')" />
+          ${tipo}
+        </label>
+      `).join("");
+
+      configsEl.innerHTML = TIPOS.map((tipo, idx) => `
+        <div class="deliv-config-row ${idx === 0 ? "" : "disabled"}" id="cfg_${tipo}">
+          <div class="deliv-type-label">${tipo}</div>
+          <select id="st_${tipo}">
+            ${STATUS_LIST.map(s => `<option value="${s.label}">${s.label}</option>`).join("")}
+          </select>
+          <select id="resp_${tipo}">
+            <option value="">Responsável...</option>
+            ${RESPONSAVEIS.map(r => `<option value="${r}">${r}</option>`).join("")}
+          </select>
+          <input type="text" id="obs_${tipo}" placeholder="Observação do ${tipo.toLowerCase()} (opcional)" />
+        </div>
+      `).join("");
+    }
+
+    function toggleDelivConfig(tipo) {
+      const checked = document.getElementById(`chk_${tipo}`).checked;
+      const row = document.getElementById(`cfg_${tipo}`);
+      row.classList.toggle("disabled", !checked);
+    }
+
+    function salvarInstrucao() {
+      const instrucao = document.getElementById("inpInstrucao").value.trim().toUpperCase();
+      const assunto = document.getElementById("inpAssunto").value.trim().toUpperCase();
+      const plataforma = document.getElementById("inpPlataforma").value;
+
+      if (!instrucao || !assunto) {
+        alert("Preencha Instrução e Assunto.");
+        return;
+      }
+
+      const entregaveis = {};
+      let qtdAtivos = 0;
+
+      TIPOS.forEach(tipo => {
+        const ativo = document.getElementById(`chk_${tipo}`).checked;
+        if (ativo) qtdAtivos++;
+        entregaveis[tipo] = {
+          ativo,
+          status: document.getElementById(`st_${tipo}`).value,
+          responsavel: document.getElementById(`resp_${tipo}`).value || "Não atribuído",
+          data: ativo ? hojeBR() : "",
+          obs: document.getElementById(`obs_${tipo}`).value.trim()
+        };
+      });
+
+      if (qtdAtivos === 0) {
+        alert("Marque ao menos um entregável (Vídeo, Imagem, Instrução ou Outro).");
+        return;
+      }
+
+      const novoId = "INST-" + String(Date.now()).slice(-4);
+      instrucoes.unshift({
+        id: novoId,
+        instrucao,
+        assunto,
+        plataforma,
+        entregaveis
+      });
+
+      document.getElementById("inpInstrucao").value = "";
+      document.getElementById("inpAssunto").value = "";
+      document.getElementById("formCard").classList.remove("open");
+      expandedIds.add(novoId);
+      render();
+    }
+
+    function atualizarEntregavel(instId, tipo, campo, valor) {
+      const inst = instrucoes.find(i => i.id === instId);
+      if (!inst) return;
+      inst.entregaveis[tipo][campo] = valor;
+      if (campo === "status") {
+        inst.entregaveis[tipo].data = hojeBR();
+      }
+      render();
+    }
+
+    function removerInstrucao(event, instId) {
+      event.stopPropagation();
+      instrucoes = instrucoes.filter(i => i.id !== instId);
+      expandedIds.delete(instId);
+      render();
+    }
+
+    function toggleExpand(instId) {
+      if (expandedIds.has(instId)) {
+        expandedIds.delete(instId);
+      } else {
+        expandedIds.add(instId);
+      }
+      render();
+    }
+
+    function getProgresso(inst) {
+      const ativos = TIPOS.map(t => inst.entregaveis[t]).filter(e => e.ativo);
+      const finalizados = ativos.filter(e => e.status === "Finalizado").length;
+      const pct = ativos.length ? Math.round((finalizados / ativos.length) * 100) : 0;
+      return { finalizados, total: ativos.length, pct };
+    }
+
+    function renderChips() {
+      const chipsEl = document.getElementById("filterChips");
+      const allActiveEntregaveis = instrucoes.flatMap(i =>
+        TIPOS.map(t => i.entregaveis[t]).filter(e => e.ativo)
+      );
+
+      const options = [
+        { label: "Todos", count: instrucoes.length, color: "#eab308" },
+        ...STATUS_LIST.map(s => ({
+          label: s.label,
+          count: allActiveEntregaveis.filter(e => e.status === s.label).length,
+          color: s.color
+        }))
+      ];
+
+      chipsEl.innerHTML = options.map(opt => `
+        <button
+          class="chip ${filtroStatus === opt.label ? "active" : ""}"
+          onclick="filtroStatus = '${opt.label}'; render();"
+        >
+          <span class="dot" style="background:${opt.color}"></span>
+          ${opt.label} <strong>${opt.count}</strong>
+        </button>
+      `).join("");
+    }
+
+    function render() {
+      renderChips();
+      const termo = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("tableBody");
+
+      const filtradas = instrucoes.filter(inst => {
+        const ativos = TIPOS.map(t => ({ tipo: t, ...inst.entregaveis[t] })).filter(e => e.ativo);
+        const matchStatus = filtroStatus === "Todos" || ativos.some(e => e.status === filtroStatus);
+        const matchTexto =
+          !termo ||
+          inst.instrucao.toLowerCase().includes(termo) ||
+          inst.assunto.toLowerCase().includes(termo) ||
+          inst.plataforma.toLowerCase().includes(termo) ||
+          ativos.some(e =>
+            e.tipo.toLowerCase().includes(termo) ||
+            e.responsavel.toLowerCase().includes(termo) ||
+            e.obs.toLowerCase().includes(termo)
+          );
+        return matchStatus && matchTexto;
+      });
+
+      if (filtradas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#a1a1aa; padding:24px;">Nenhuma instrução encontrada para o filtro atual.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map(inst => {
+        const prog = getProgresso(inst);
+        const isOpen = expandedIds.has(inst.id);
+
+        const matrizCells = TIPOS.map(tipo => {
+          const d = inst.entregaveis[tipo];
+          if (!d.ativo) {
+            return `<td class="matrix-cell"><span class="na-dash">—</span></td>`;
+          }
+          return `
+            <td class="matrix-cell">
+              <div class="status-pill bg-${d.status}">
+                <div>${d.status}</div>
+                <span class="resp">${d.responsavel}</span>
+              </div>
+            </td>
+          `;
+        }).join("");
+
+        const subRows = TIPOS.filter(t => inst.entregaveis[t].ativo).map(tipo => {
+          const d = inst.entregaveis[tipo];
+          return `
+            <tr>
+              <td><strong>${tipo}</strong></td>
+              <td>
+                <select class="inline-select" onchange="atualizarEntregavel('${inst.id}', '${tipo}', 'status', this.value)">
+                  ${STATUS_LIST.map(s => `<option value="${s.label}" ${d.status === s.label ? "selected" : ""}>${s.label}</option>`).join("")}
+                </select>
+              </td>
+              <td>
+                <select class="inline-select" onchange="atualizarEntregavel('${inst.id}', '${tipo}', 'responsavel', this.value)">
+                  ${RESPONSAVEIS.map(r => `<option value="${r}" ${d.responsavel === r ? "selected" : ""}>${r}</option>`).join("")}
+                </select>
+              </td>
+              <td>${d.data || "-"}</td>
+              <td>
+                <input
+                  type="text"
+                  class="inline-input"
+                  value="${d.obs.replace(/"/g, "&quot;")}"
+                  placeholder="Adicionar observação..."
+                  onchange="atualizarEntregavel('${inst.id}', '${tipo}', 'obs', this.value)"
+                />
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        return `
+          <tr class="parent-row" onclick="toggleExpand('${inst.id}')">
+            <td>
+              <div style="font-weight:700;">${isOpen ? "▾" : "▸"} ${inst.instrucao}</div>
+              <div style="color:#a1a1aa; font-size:0.82rem;">${inst.assunto}</div>
+            </td>
+            <td><span class="badge-plat">${inst.plataforma}</span></td>
+            ${matrizCells}
+            <td>
+              <div class="prog-wrap">
+                <div class="prog-text">${prog.finalizados}/${prog.total} concl. (${prog.pct}%)</div>
+                <div class="prog-bar"><div class="prog-fill" style="width:${prog.pct}%"></div></div>
+              </div>
+            </td>
+            <td onclick="event.stopPropagation()">
+              <button class="btn btn-sm" onclick="toggleExpand('${inst.id}')">${isOpen ? "Fechar" : "Detalhes"}</button>
+              <button class="btn btn-sm" onclick="removerInstrucao(event, '${inst.id}')">Remover</button>
+            </td>
+          </tr>
+          <tr class="child-row ${isOpen ? "open" : ""}">
+            <td colspan="8">
+              <div class="child-box">
+                <div class="child-title">Entregáveis paralelos — ${inst.instrucao} / ${inst.assunto}</div>
+                <table class="sub-table">
+                  <thead>
+                    <tr>
+                      <th>Entregável</th>
+                      <th>Status</th>
+                      <th>Responsável</th>
+                      <th>Data Status</th>
+                      <th>Observações</th>
+                    </tr>
+                  </thead>
+                  <tbody>${subRows}</tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    render();
+  </script>
+</body>
+</html>
